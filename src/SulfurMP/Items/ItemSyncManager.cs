@@ -1147,7 +1147,7 @@ namespace SulfurMP.Items
             if (_churchCollectionLootableType == null || _lootableTriggerMethod == null) return;
 
             // Find the ChurchCollectionLootable in the scene (only one per church level)
-            var collectionBox = UnityEngine.Object.FindObjectOfType(_churchCollectionLootableType);
+            var collectionBox = UnityEngine.Object.FindFirstObjectByType(_churchCollectionLootableType);
             if (collectionBox == null) return;
 
             // Guard against double-loot via lootHasBeenSpawned on base LootableObject
@@ -1614,7 +1614,8 @@ namespace SulfurMP.Items
         {
             if (_containerType == null) return null;
 
-            var containers = UnityEngine.Object.FindObjectsOfType(_containerType);
+            var containers = UnityEngine.Object.FindObjectsByType(
+                _containerType, FindObjectsSortMode.InstanceID);
             if (containers == null || containers.Length == 0) return null;
 
             float bestDist = 2f; // 2m tolerance

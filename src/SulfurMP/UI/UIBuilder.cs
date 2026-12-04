@@ -66,7 +66,7 @@ namespace SulfurMP.UI
             tmp.alignment = align;
             tmp.color = color ?? UITheme.TextPrimary;
             tmp.overflowMode = TextOverflowModes.Ellipsis;
-            tmp.enableWordWrapping = true;
+            tmp.textWrappingMode = TextWrappingModes.Normal;
 
             if (UITheme.Font != null)
                 tmp.font = UITheme.Font;
@@ -149,7 +149,7 @@ namespace SulfurMP.UI
             phTmp.fontSize = fontSize;
             phTmp.fontStyle = FontStyles.Italic;
             phTmp.color = new Color(0.5f, 0.5f, 0.5f, 0.6f);
-            phTmp.enableWordWrapping = false;
+            phTmp.textWrappingMode = TextWrappingModes.NoWrap;
             phTmp.overflowMode = TextOverflowModes.Ellipsis;
             if (UITheme.Font != null)
                 phTmp.font = UITheme.Font;
@@ -162,7 +162,7 @@ namespace SulfurMP.UI
             txtTmp.text = "";
             txtTmp.fontSize = fontSize;
             txtTmp.color = UITheme.TextPrimary;
-            txtTmp.enableWordWrapping = false;
+            txtTmp.textWrappingMode = TextWrappingModes.NoWrap;
             txtTmp.overflowMode = TextOverflowModes.Ellipsis;
             if (UITheme.Font != null)
                 txtTmp.font = UITheme.Font;

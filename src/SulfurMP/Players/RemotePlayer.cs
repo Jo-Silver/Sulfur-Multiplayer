@@ -40,6 +40,7 @@ namespace SulfurMP.Players
         private float _bobPhase;
         private bool _wasGrounded = true;
         private float _landingTimer;
+        private bool _isDowned;
 
         // Standing capsule defaults
         private const float StandScaleY = 0.9f;
@@ -164,6 +165,10 @@ namespace SulfurMP.Players
             remote._capsule = capsule.transform;
             remote._capsuleRenderer = capsuleRenderer;
             remote._baseColor = capsuleRenderer != null ? capsuleRenderer.material.color : Color.white;
+            go.AddComponent<ReviveInteractable>();
+            var spectator = SpectatorManager.Instance;
+            if (spectator != null)
+                remote.SetDowned(spectator.IsPlayerDead(steamId));
 
             Plugin.Log.LogInfo($"Created remote player: {playerName} ({steamId}) at {spawnPos}" +
                 (isHost ? " [with Unit component]" : ""));
@@ -243,6 +248,16 @@ namespace SulfurMP.Players
             }, Time.unscaledTime);
         }
 
+        public void SetDowned(bool isDowned)
+        {
+            _isDowned = isDowned;
+            if (_nameLabel != null)
+                _nameLabel.text = isDowned ? $"{PlayerName} (Down)" : PlayerName;
+
+            if (isDowned)
+                GetComponent<ReviveInteractable>()?.EnsureRegistered();
+        }
+
         private void Update()
         {
             // Sample interpolation buffer
@@ -263,8 +278,8 @@ namespace SulfurMP.Players
                 float speed = state.Velocity.magnitude;
 
                 // --- Crouch ---
-                float targetScaleY = isCrouching ? CrouchScaleY : StandScaleY;
-                float targetOffsetY = isCrouching ? CrouchOffsetY : StandOffsetY;
+                float targetScaleY = _isDowned ? StandScaleY : isCrouching ? CrouchScaleY : StandScaleY;
+                float targetOffsetY = _isDowned ? 0.6f : isCrouching ? CrouchOffsetY : StandOffsetY;
 
                 // --- Landing squash detection ---
                 if (isGrounded && !_wasGrounded)
@@ -307,9 +322,10 @@ namespace SulfurMP.Players
                 _capsule.localPosition = new Vector3(0f, curOffsetY, 0f);
 
                 // --- Sprint tilt ---
-                float targetTilt = isSprinting ? SprintTiltAngle : 0f;
                 var curRot = _capsule.localRotation;
-                var targetRot = Quaternion.Euler(targetTilt, 0f, 0f);
+                var targetRot = _isDowned
+                    ? Quaternion.Euler(0f, 0f, 90f)
+                    : Quaternion.Euler(isSprinting ? SprintTiltAngle : 0f, 0f, 0f);
                 _capsule.localRotation = Quaternion.Lerp(curRot, targetRot, dt * LerpSpeed);
             }
 
@@ -328,7 +344,7 @@ namespace SulfurMP.Players
                 }
                 else
                 {
-                    targetColor = _baseColor;
+                    targetColor = _isDowned ? new Color(0.75f, 0.2f, 0.2f) : _baseColor;
                 }
 
                 var mat = _capsuleRenderer.material;

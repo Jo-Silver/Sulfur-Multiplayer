@@ -92,6 +92,9 @@ namespace SulfurMP.Networking
 
             // Phase 10
             Register<PlayerDeathMessage>(MessageType.PlayerDeath);
+            Register<PlayerReviveRequestMessage>(MessageType.PlayerReviveRequest);
+            Register<PlayerReviveApprovalMessage>(MessageType.PlayerReviveApproval);
+            Register<PlayerReviveResultMessage>(MessageType.PlayerReviveResult);
             Register<TimeScaleMessage>(MessageType.PauseState);
 
             // Level sync (Phase 4)

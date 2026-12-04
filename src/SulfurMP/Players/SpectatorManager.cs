@@ -22,6 +22,17 @@ namespace SulfurMP.Players
 
         /// <summary>True if the local player is currently spectating.</summary>
         public bool IsSpectating { get; private set; }
+        public bool IsLocalPlayerDead => _localPlayerDead;
+        public int DeadPlayerCount => _deadPlayers.Count + (_localPlayerDead ? 1 : 0);
+
+        public bool IsPlayerDead(ulong steamId)
+        {
+            var net = NetworkManager.Instance;
+            if (net != null && steamId == net.LocalSteamId.m_SteamID)
+                return _localPlayerDead;
+
+            return _deadPlayers.Contains(steamId);
+        }
 
         /// <summary>
         /// Returns true if a remote player is known to be dead.
@@ -261,7 +272,8 @@ namespace SulfurMP.Players
 
             // Disable all existing cameras so they don't compete with the spectator camera
             _disabledCameras.Clear();
-            foreach (var existingCam in UnityEngine.Object.FindObjectsOfType<Camera>())
+            foreach (var existingCam in UnityEngine.Object.FindObjectsByType<Camera>(
+                FindObjectsSortMode.InstanceID))
             {
                 if (existingCam != null && existingCam.enabled)
                 {
@@ -460,28 +472,60 @@ namespace SulfurMP.Players
             if (msg.Type != MessageType.PlayerDeath)
                 return;
 
-            var deathMsg = (PlayerDeathMessage)msg;
-            HandlePlayerDeath(sender, deathMsg);
-        }
+            var net = NetworkManager.Instance;
+            if (net == null)
+                return;
 
-        private void HandlePlayerDeath(CSteamID sender, PlayerDeathMessage msg)
-        {
-            if (msg.IsDead)
+            var deathMsg = (PlayerDeathMessage)msg;
+            if (net.IsHost)
             {
-                _deadPlayers.Add(msg.SteamId);
-                Plugin.Log.LogInfo($"SpectatorManager: Player {msg.SteamId} died");
+                if (deathMsg.SteamId != sender.m_SteamID || !deathMsg.IsDead)
+                {
+                    Plugin.Log.LogWarning($"SpectatorManager: Ignoring unauthorized death update from {sender}");
+                    return;
+                }
             }
             else
             {
-                _deadPlayers.Remove(msg.SteamId);
-                Plugin.Log.LogInfo($"SpectatorManager: Player {msg.SteamId} respawned");
+                var lobby = LobbyManager.Instance;
+                if (lobby == null || sender != lobby.HostSteamId)
+                {
+                    Plugin.Log.LogWarning($"SpectatorManager: Ignoring death update from non-host {sender}");
+                    return;
+                }
             }
 
-            // Hide/show the remote player capsule
-            SetRemotePlayerVisible(msg.SteamId, !msg.IsDead);
+            HandlePlayerDeath(sender, deathMsg);
+        }
+
+        internal void HandlePlayerDeath(CSteamID sender, PlayerDeathMessage msg)
+        {
+            var net = NetworkManager.Instance;
+            bool isLocalPlayer = net != null && msg.SteamId == net.LocalSteamId.m_SteamID;
+
+            if (isLocalPlayer)
+            {
+                _localPlayerDead = msg.IsDead;
+                if (!msg.IsDead && IsSpectating)
+                    ExitSpectateMode();
+            }
+            else
+            {
+                if (msg.IsDead)
+                {
+                    _deadPlayers.Add(msg.SteamId);
+                    Plugin.Log.LogInfo($"SpectatorManager: Player {msg.SteamId} died");
+                }
+                else
+                {
+                    _deadPlayers.Remove(msg.SteamId);
+                    Plugin.Log.LogInfo($"SpectatorManager: Player {msg.SteamId} respawned");
+                }
+            }
+
+            SetRemotePlayerDowned(msg.SteamId, msg.IsDead);
 
             // Host relays death messages to other clients
-            var net = NetworkManager.Instance;
             if (net != null && net.IsHost)
             {
                 net.SendToAllExcept(sender, msg);
@@ -588,11 +632,7 @@ namespace SulfurMP.Players
             }
         }
 
-        /// <summary>
-        /// Show or hide a remote player's capsule (renderers + name label).
-        /// Called when a death/respawn message is received.
-        /// </summary>
-        private static void SetRemotePlayerVisible(ulong steamId, bool visible)
+        private static void SetRemotePlayerDowned(ulong steamId, bool isDowned)
         {
             var repl = PlayerReplicationManager.Instance;
             if (repl == null) return;
@@ -601,14 +641,14 @@ namespace SulfurMP.Players
 
             foreach (var r in remote.GetComponentsInChildren<Renderer>(true))
             {
-                if (r != null) r.enabled = visible;
+                if (r != null) r.enabled = true;
             }
             foreach (var tm in remote.GetComponentsInChildren<TextMesh>(true))
             {
-                if (tm != null) tm.gameObject.SetActive(visible);
+                if (tm != null) tm.gameObject.SetActive(true);
             }
 
-            Plugin.Log.LogInfo($"SpectatorManager: Set remote player {steamId} visible={visible}");
+            remote.SetDowned(isDowned);
         }
 
         private static Texture2D MakeTex(int width, int height, Color color)
@@ -823,7 +863,17 @@ namespace SulfurMP.Players
             var bf = BindingFlags.NonPublic | BindingFlags.Instance;
             var bfPub = BindingFlags.Public | BindingFlags.Instance;
 
-            _lodLateUpdateMethod = _distanceLODManagerType.GetMethod("LateUpdate", bf);
+            foreach (var method in _distanceLODManagerType.GetMethods(bf | bfPub))
+            {
+                if (method.Name == "LateUpdate" &&
+                    !method.IsStatic &&
+                    method.ReturnType == typeof(void) &&
+                    method.GetParameters().Length == 0)
+                {
+                    _lodLateUpdateMethod = method;
+                    break;
+                }
+            }
             _lodLockedField = _distanceLODManagerType.GetField("_locked", bf);
             _lodForceRefreshField = _distanceLODManagerType.GetField("_forceRefresh", bf);
             _lodActiveStatesField = _distanceLODManagerType.GetField("_activeStates", bf);

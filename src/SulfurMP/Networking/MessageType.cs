@@ -18,6 +18,9 @@ namespace SulfurMP.Networking
         PlayerDespawn = 18,
         PlayerDeath = 19,
         PlayerRespawn = 20,
+        PlayerReviveRequest = 21,
+        PlayerReviveApproval = 22,
+        PlayerReviveResult = 23,
 
         // Level / Scene (32-47)
         LevelSeed = 32,

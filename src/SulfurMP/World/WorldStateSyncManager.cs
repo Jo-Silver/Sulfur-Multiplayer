@@ -742,7 +742,8 @@ namespace SulfurMP.World
             if (breakable == null)
             {
                 // Count how many breakables exist for diagnostics
-                var allBreakables = UnityEngine.Object.FindObjectsOfType(_breakableType);
+                var allBreakables = UnityEngine.Object.FindObjectsByType(
+                    _breakableType, FindObjectsSortMode.InstanceID);
                 Plugin.Log.LogWarning($"WorldStateSync: No breakable found within 10m of {pos} (already destroyed or out of range). Total active breakables: {allBreakables.Length}");
                 return;
             }
@@ -881,7 +882,8 @@ namespace SulfurMP.World
                 yield return new WaitForSecondsRealtime(checkInterval);
                 waited += checkInterval;
 
-                var all = UnityEngine.Object.FindObjectsOfType(_breakableType);
+                var all = UnityEngine.Object.FindObjectsByType(
+                    _breakableType, FindObjectsSortMode.InstanceID);
                 int count = all.Length;
 
                 if (count > 0)
@@ -909,7 +911,8 @@ namespace SulfurMP.World
             _breakableInventoryCoroutine = null;
 
             // Build and send inventory
-            var breakables = UnityEngine.Object.FindObjectsOfType(_breakableType);
+            var breakables = UnityEngine.Object.FindObjectsByType(
+                _breakableType, FindObjectsSortMode.InstanceID);
             var msg = new BreakableInventoryMessage();
 
             foreach (var obj in breakables)
@@ -943,7 +946,8 @@ namespace SulfurMP.World
             InitReflection();
             if (_breakableType == null || _breakableDieMethod == null) return;
 
-            var localBreakables = UnityEngine.Object.FindObjectsOfType(_breakableType);
+            var localBreakables = UnityEngine.Object.FindObjectsByType(
+                _breakableType, FindObjectsSortMode.InstanceID);
             int matched = 0;
             int destroyed = 0;
 
@@ -1020,7 +1024,8 @@ namespace SulfurMP.World
         /// </summary>
         private static Component FindNearestComponent(Type componentType, Vector3 pos, float maxDistance)
         {
-            var all = UnityEngine.Object.FindObjectsOfType(componentType);
+            var all = UnityEngine.Object.FindObjectsByType(
+                componentType, FindObjectsSortMode.InstanceID);
             Component nearest = null;
             float nearestDist = float.MaxValue;
 

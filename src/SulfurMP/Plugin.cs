@@ -71,6 +71,7 @@ namespace SulfurMP
             NetworkObject.AddComponent<EnemyAISyncManager>();
             NetworkObject.AddComponent<ItemSyncManager>();
             NetworkObject.AddComponent<SpectatorManager>();
+            NetworkObject.AddComponent<ReviveManager>();
             NetworkObject.AddComponent<WorldStateSyncManager>();
             NetworkObject.AddComponent<RoomLODSyncManager>();
             NetworkObject.AddComponent<WeaponFireSyncManager>();
@@ -95,6 +96,6 @@ namespace SulfurMP
     {
         public const string GUID = "com.sulfurmp.multiplayer";
         public const string NAME = "SulfurMP";
-        public const string VERSION = "0.1.0";
+        public const string VERSION = "0.2.0";
     }
 }

@@ -132,7 +132,7 @@ namespace SulfurMP.Players
                 Plugin.Log.LogWarning("LocalPlayerSync: Could not find GameManager.Instance property");
         }
 
-        private static object GetGameManager()
+        internal static object GetGameManager()
         {
             InitReflection();
             if (_instanceProp == null) return null;
@@ -213,7 +213,7 @@ namespace SulfurMP.Players
                 if (rbProp == null) return Vector3.zero;
 
                 var rb = rbProp.GetValue(playerUnit) as Rigidbody;
-                return rb != null ? rb.velocity : Vector3.zero;
+                return rb != null ? rb.linearVelocity : Vector3.zero;
             }
             catch { return Vector3.zero; }
         }

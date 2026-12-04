@@ -14,6 +14,7 @@ namespace SulfurMP.Networking.Messages
         public int LevelIndex;
         public long Seed;
         public string SpawnIdentifier;
+        public bool IsPartyWipe;
 
         public override void Serialize(BinaryWriter writer)
         {
@@ -21,6 +22,7 @@ namespace SulfurMP.Networking.Messages
             writer.Write(LevelIndex);
             writer.Write(Seed);
             writer.Write(SpawnIdentifier ?? "");
+            writer.Write(IsPartyWipe);
         }
 
         public override void Deserialize(BinaryReader reader)
@@ -29,6 +31,7 @@ namespace SulfurMP.Networking.Messages
             LevelIndex = reader.ReadInt32();
             Seed = reader.ReadInt64();
             SpawnIdentifier = reader.ReadString();
+            IsPartyWipe = reader.ReadBoolean();
         }
     }
 

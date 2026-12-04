@@ -38,17 +38,25 @@ namespace SulfurMP.UI
             if (_initialized) return;
             _initialized = true;
 
-            // Find a TMP font from the game's loaded assets
+            // Prefer a font already loaded by the game, then TMP's configured default.
             var fonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
             if (fonts.Length > 0)
-            {
                 Font = fonts[0];
-                Plugin.Log.LogInfo($"UITheme: Found TMP font '{Font.name}'");
-            }
-            else
+
+            Font ??= TMP_Settings.defaultFontAsset;
+            Font ??= TMP_Settings.GetFontAsset();
+
+            if (Font == null)
             {
-                Plugin.Log.LogWarning("UITheme: No TMP_FontAsset found — text may not render");
+                var builtInFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                if (builtInFont != null)
+                    Font = TMP_FontAsset.CreateFontAsset(builtInFont);
             }
+
+            if (Font == null)
+                Plugin.Log.LogError("UITheme: Could not find or create a TextMeshPro font asset");
+            else
+                Plugin.Log.LogInfo($"UITheme: Using TMP font '{Font.name}'");
 
             // Create a simple white sprite for Image backgrounds
             var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
