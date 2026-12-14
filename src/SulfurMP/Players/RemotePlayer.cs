@@ -33,6 +33,10 @@ namespace SulfurMP.Players
         private Transform _capsule;
         private MeshRenderer _capsuleRenderer;
         private Color _baseColor;
+        private Transform _characterModel;
+        private Vector3 _characterModelBaseScale;
+        private Animator _characterAnimator;
+        private string[] _characterBoolParams;
 
         // Visual state tracking
         private byte _lastHealth = 255;
@@ -142,6 +146,18 @@ namespace SulfurMP.Players
                     capsuleRenderer.material = mat;
             }
 
+            // Clone the local player's existing visual hierarchy for remote players.
+            // Gameplay components are removed from the clone; the root capsule remains
+            // the fallback visual and, on the host, the hitbox target.
+            Transform characterModel = null;
+            Animator characterAnimator = null;
+            string[] characterBoolParams = null;
+            if (TryCreateCharacterModel(go, out characterModel, out characterAnimator, out characterBoolParams))
+            {
+                if (capsuleRenderer != null)
+                    capsuleRenderer.enabled = false;
+            }
+
             // Create name label as child of root — above the 1.8m capsule top
             var labelGo = new GameObject("NameLabel");
             labelGo.transform.SetParent(go.transform, false);
@@ -165,6 +181,10 @@ namespace SulfurMP.Players
             remote._capsule = capsule.transform;
             remote._capsuleRenderer = capsuleRenderer;
             remote._baseColor = capsuleRenderer != null ? capsuleRenderer.material.color : Color.white;
+            remote._characterModel = characterModel;
+            remote._characterModelBaseScale = characterModel != null ? characterModel.localScale : Vector3.one;
+            remote._characterAnimator = characterAnimator;
+            remote._characterBoolParams = characterBoolParams;
             go.AddComponent<ReviveInteractable>();
             var spectator = SpectatorManager.Instance;
             if (spectator != null)
@@ -173,6 +193,87 @@ namespace SulfurMP.Players
             Plugin.Log.LogInfo($"Created remote player: {playerName} ({steamId}) at {spawnPos}" +
                 (isHost ? " [with Unit component]" : ""));
             return remote;
+        }
+
+        private static bool TryCreateCharacterModel(
+            GameObject remoteRoot,
+            out Transform characterModel,
+            out Animator characterAnimator,
+            out string[] characterBoolParams)
+        {
+            characterModel = null;
+            characterAnimator = null;
+            characterBoolParams = null;
+
+            try
+            {
+                var gm = LocalPlayerSync.GetGameManager();
+                var localPlayer = LocalPlayerSync.GetPlayerObject(gm);
+                if (localPlayer == null)
+                    return false;
+
+                var clone = UnityEngine.Object.Instantiate(localPlayer);
+                clone.name = "CharacterModel";
+                clone.SetActive(false);
+
+                var localScale = clone.transform.localScale;
+
+                StripGameplayComponents(clone);
+
+                var renderers = clone.GetComponentsInChildren<Renderer>(true);
+                if (renderers == null || renderers.Length == 0)
+                {
+                    UnityEngine.Object.Destroy(clone);
+                    return false;
+                }
+
+                clone.transform.SetParent(remoteRoot.transform, false);
+                clone.transform.localPosition = Vector3.zero;
+                clone.transform.localRotation = Quaternion.identity;
+                clone.transform.localScale = localScale;
+                clone.SetActive(true);
+
+                characterModel = clone.transform;
+                characterAnimator = clone.GetComponentInChildren<Animator>(true);
+                if (characterAnimator != null)
+                {
+                    characterAnimator.applyRootMotion = false;
+                    var parameterNames = new System.Collections.Generic.List<string>();
+                    foreach (var parameter in characterAnimator.parameters)
+                    {
+                        if (parameter.type == AnimatorControllerParameterType.Bool)
+                            parameterNames.Add(parameter.name);
+                    }
+                    characterBoolParams = parameterNames.ToArray();
+                }
+
+                Plugin.Log.LogInfo($"RemotePlayer: Cloned character model from {localPlayer.name} " +
+                    $"({renderers.Length} renderers)");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"RemotePlayer: Could not clone character model: {ex}");
+                return false;
+            }
+        }
+
+        private static void StripGameplayComponents(GameObject clone)
+        {
+            foreach (var component in clone.GetComponentsInChildren<Component>(true))
+            {
+                if (component == null)
+                    continue;
+
+                if (component is Transform ||
+                    component is Renderer ||
+                    component is MeshFilter ||
+                    component is Animator ||
+                    component is LODGroup)
+                    continue;
+
+                UnityEngine.Object.DestroyImmediate(component);
+            }
         }
 
         private static Shader _cachedShader;
@@ -327,6 +428,65 @@ namespace SulfurMP.Players
                     ? Quaternion.Euler(0f, 0f, 90f)
                     : Quaternion.Euler(isSprinting ? SprintTiltAngle : 0f, 0f, 0f);
                 _capsule.localRotation = Quaternion.Lerp(curRot, targetRot, dt * LerpSpeed);
+            }
+
+            if (_characterModel != null)
+            {
+                bool isSprinting = (state.AnimationState & 1) != 0;
+                bool isCrouching = (state.AnimationState & 2) != 0;
+                bool isJumping = (state.AnimationState & 4) != 0;
+                bool isFalling = (state.AnimationState & 8) != 0;
+                float speed = state.Velocity.magnitude;
+
+                Vector3 targetScale = _characterModelBaseScale;
+                float targetOffsetY = 0f;
+                if (_isDowned)
+                {
+                    targetScale.y *= 0.55f;
+                    targetOffsetY = 0.55f;
+                }
+                else if (isCrouching)
+                {
+                    targetScale.y *= 0.75f;
+                    targetOffsetY = -0.15f;
+                }
+
+                var currentScale = Vector3.Lerp(_characterModel.localScale, targetScale, dt * LerpSpeed);
+                _characterModel.localScale = currentScale;
+
+                float currentOffsetY = Mathf.Lerp(_characterModel.localPosition.y, targetOffsetY, dt * LerpSpeed);
+                _characterModel.localPosition = new Vector3(0f, currentOffsetY, 0f);
+
+                var targetModelRotation = _isDowned
+                    ? Quaternion.Euler(0f, 0f, 90f)
+                    : Quaternion.Euler(isSprinting ? SprintTiltAngle : 0f, 0f, 0f);
+                _characterModel.localRotation = Quaternion.Lerp(
+                    _characterModel.localRotation, targetModelRotation, dt * LerpSpeed);
+
+                if (_characterAnimator != null)
+                {
+                    foreach (var parameterName in _characterBoolParams ?? new string[0])
+                    {
+                        string name = parameterName.ToLowerInvariant();
+                        bool value;
+                        if (name.Contains("sprint") || name.Contains("running") || name.Contains("run"))
+                            value = isSprinting;
+                        else if (name.Contains("crouch") || name.Contains("craw"))
+                            value = isCrouching;
+                        else if (name.Contains("jump"))
+                            value = isJumping;
+                        else if (name.Contains("fall"))
+                            value = isFalling;
+                        else if (name.Contains("ground"))
+                            value = state.IsGrounded;
+                        else if (name.Contains("moving") || name.Contains("walk"))
+                            value = speed > 0.5f;
+                        else
+                            continue;
+
+                        _characterAnimator.SetBool(parameterName, value);
+                    }
+                }
             }
 
             // --- Damage flash ---
