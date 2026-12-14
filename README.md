@@ -1,6 +1,6 @@
 # SulfurMP
 
-**SulfurMP is a community multiplayer mod for SULFUR and a continuation of the original multiplayer project, maintained by [Anthony Phan (Phanthony)](https://github.com/Phanthony).**
+**SulfurMP is a community multiplayer mod for SULFUR and a continuation of the original multiplayer project started by [Anthony Phan (Phanthony)](https://github.com/Phanthony).**
 
 This repository continues development of the mod with the goal of improving, expanding, and maintaining multiplayer support for SULFUR. It is still an active work in progress: bugs, unfinished systems, and compatibility issues may occur.
 
@@ -41,7 +41,7 @@ Steam\steamapps\common\SULFUR\
 
 ### Install SulfurMP
 
-1. Download the latest SulfurMP release from [GitHub Releases](https://github.com/Phanthony/Sulfur-Multiplayer/releases/).
+1. Download the latest SulfurMP release from [GitHub Releases](https://github.com/Jo-Silver/Sulfur-Multiplayer/releases).
 2. Extract the downloaded archive.
 3. Copy the included `BepInEx` folder into the SULFUR game directory.
 4. Launch the game.
@@ -103,7 +103,7 @@ SulfurMP is experimental and under active development. Save files, lobby behavio
 
 ## Contributing
 
-Bug reports, compatibility reports, and code contributions are welcome. When reporting an issue, include your SULFUR version, BepInEx version, mod version, relevant log output, and the steps needed to reproduce the problem.
+Bug reports and compatibility reports are welcome. When reporting an issue, include your SULFUR version, BepInEx version, mod version, relevant log output, and the steps needed to reproduce the problem.
 
 ## License
 
